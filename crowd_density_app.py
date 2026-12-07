@@ -14,7 +14,7 @@ from pathlib import Path
 st.set_page_config(page_title="Crowd Density Estimator", page_icon="👥", layout="centered")
 
 st.title("👥 AI Crowd Density Estimator")
-st.write("Upload a crowd video, and this application will count people and compute crowd density in real-time using YOLO!")
+st.write("Upload a crowd video, and this application will count people and compute crowd density in real-time")
 
 # Sidebar options
 st.sidebar.header("Configuration")
