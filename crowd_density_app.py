@@ -25,6 +25,7 @@ st.write(
 # Put crowd_density_best.pt in the same GitHub repository folder as this app.
 MODEL_PATH = Path(__file__).parent / "crowd_density_best.pt"
 
+max_frames = 150
 
 @st.cache_resource
 def load_model(model_path: str):
