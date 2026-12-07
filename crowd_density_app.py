@@ -26,7 +26,8 @@ st.write(
 MODEL_PATH = Path(__file__).parent / "crowd_density_best.pt"
 
 max_frames = 150
-confidence_thresold = 0.60
+confidence_threshold = 0.60
+physical_area = 50
 
 @st.cache_resource
 def load_model(model_path: str):
