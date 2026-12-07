@@ -10,241 +10,116 @@ from pathlib import Path
 
 
 
-st.set_page_config(
-    page_title="Crowd Density Estimator",
-    page_icon="👥",
-    layout="centered",
-)
+# Set up Page configuration
+st.set_page_config(page_title="Crowd Density Estimator", page_icon="👥", layout="centered")
 
 st.title("👥 AI Crowd Density Estimator")
-st.write(
-    "Upload a video to detect people, count them frame by frame, "
-    "and estimate crowd density."
-)
+st.write("Upload a crowd video, and this application will count people and compute crowd density in real-time using YOLO!")
 
-# Put crowd_density_best.pt in the same GitHub repository folder as this app.
-MODEL_PATH = Path(__file__).parent / "crowd_density_best.pt"
+# Sidebar options
+st.sidebar.header("Configuration")
+physical_area = st.sidebar.slider("Estimated Physical Area (sq. meters)", min_value=1.0, max_value=500.0, value=25.0, step=1.0)
+confidence_threshold = st.sidebar.slider("YOLO Confidence Threshold", min_value=0.1, max_value=1.0, value=0.25, step=0.05)
+max_frames = st.sidebar.number_input("Max Frames to Process (for demo speed)", min_value=10, max_value=1000, value=150, step=10)
 
-max_frames = 150
-confidence_threshold = 0.60
-physical_area = 50
-
+# Load YOLO model
 @st.cache_resource
-def load_model(model_path: str):
-    return YOLO(model_path)
-
-
-if not MODEL_PATH.is_file():
-    st.error(
-        f"Model file not found: {MODEL_PATH.name}. "
-        "Upload crowd_density_best.pt to the same GitHub repository "
-        "folder as crowd_density_app.py."
-    )
-    st.stop()
+def load_model():
+    return YOLO('yolo11n.pt')
 
 try:
-    model = load_model(str(MODEL_PATH))
-except Exception as exc:
-    st.error(f"Could not load the YOLO model: {exc}")
-    st.stop()
+    model = load_model()
+except Exception as e:
+    st.error(f"Error loading YOLO model: {e}")
 
+uploaded_file = st.file_uploader("Choose a video file (MP4 format preferred)", type=["mp4", "avi", "mov"])
 
-uploaded_video = st.file_uploader(
-    "Upload Video",
-    type=["mp4", "avi", "mov"]
-)
+if uploaded_file is not None:
+    # Save uploaded file to a temporary location
+    tfile = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4')
+    tfile.write(uploaded_file.read())
+    tfile.close()
 
-if uploaded_video is not None:
+    st.video(tfile.name)
 
-    input_path = None
-    output_path = None
+    if st.button("🚀 Process Video"):
+        cap = cv2.VideoCapture(tfile.name)
 
-    try:
-        # Save uploaded video temporarily
-        with tempfile.NamedTemporaryFile(
-            delete=False,
-            suffix=".mp4"
-        ) as temp:
-            temp.write(uploaded_video.getbuffer())
-            input_path = temp.name
-
-        st.video(input_path)
-
-        if st.button("🚀 Process video", type="primary"):
-
-            cap = cv2.VideoCapture(input_path)
-
-            if not cap.isOpened():
-                st.error("OpenCV could not open this video.")
-                st.stop()
-
+        if not cap.isOpened():
+            st.error("Error: Could not open video file.")
+        else:
+            # Get video properties
             width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
             height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
 
-            fps = cap.get(cv2.CAP_PROP_FPS)
+            # Setup output temporary file path
+            temp_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
+            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+            out = cv2.VideoWriter(temp_output, fourcc, fps, (width, height))
 
-            if not np.isfinite(fps) or fps <= 0:
-                fps = 25.0
-
-            source_frame_count = int(
-                cap.get(cv2.CAP_PROP_FRAME_COUNT)
-            )
-
-            total_frames = (
-                min(source_frame_count, int(max_frames))
-                if source_frame_count > 0
-                else int(max_frames)
-            )
-
-            if width <= 0 or height <= 0 or total_frames <= 0:
-                cap.release()
-                st.error("Invalid video dimensions or no frames.")
-                st.stop()
-
-            # Create output video
-            with tempfile.NamedTemporaryFile(
-                delete=False,
-                suffix=".mp4"
-            ) as temp_out:
-                output_path = temp_out.name
-
-            writer = cv2.VideoWriter(
-                output_path,
-                cv2.VideoWriter_fourcc(*"mp4v"),
-                fps,
-                (width, height)
-            )
-
-            if not writer.isOpened():
-                cap.release()
-                st.error("Could not create output video.")
-                st.stop()
-
-            progress = st.progress(0)
-            status = st.empty()
+            progress_bar = st.progress(0)
+            status_text = st.empty()
 
             frame_count = 0
-            latest_count = 0
+            total_frames = min(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), max_frames)
 
-            try:
-                while frame_count < total_frames:
+            while cap.isOpened() and frame_count < total_frames:
+                ret, frame = cap.read()
+                if not ret:
+                    break
 
-                    ret, frame = cap.read()
+                # Run detection
+                results = model(frame, conf=confidence_threshold, verbose=False)
 
-                    if not ret:
-                        break
+                person_count = 0
+                for r in results:
+                    for box in r.boxes:
+                        cls = int(box.cls[0])
+                        if cls == 0:  # Class 'person'
+                            person_count += 1
+                            x1, y1, x2, y2 = map(int, box.xyxy[0])
+                            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
 
-                    results = model.predict(
-                        frame,
-                        conf=confidence_threshold,
-                        verbose=False
-                    )
+                # Calculate Density
+                density = person_count / physical_area
 
-                    person_count = 0
+                # Annotation overlay
+                cv2.putText(frame, f"Count: {person_count}", (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+                cv2.putText(frame, f"Density: {density:.3f} p/m2", (30, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
 
-                    for result in results:
+                out.write(frame)
+                frame_count += 1
 
-                        if result.boxes is None:
-                            continue
+                # Update progress
+                progress_bar.progress(frame_count / total_frames)
+                status_text.text(f"Processing frame {frame_count}/{total_frames}... (Current Count: {person_count})")
 
-                        for box in result.boxes:
+            cap.release()
+            out.release()
+            status_text.text("Conversion completed! Finalizing video stream...")
 
-                            class_id = int(box.cls.item())
+            # Re-encode to H.264 using ffmpeg so it displays correctly inside the Streamlit web browser
+            h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
+            ffmpeg_cmd = f"ffmpeg -y -i {temp_output} -vcodec libx264 -pix_fmt yuv420p {h264_output}"
+            subprocess.run(ffmpeg_cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-                            class_name = str(
-                                result.names.get(class_id, class_id)
-                            ).lower()
+            st.success("🎉 Video successfully processed!")
 
-                            if class_name == "person":
-
-                                person_count += 1
-
-                                x1, y1, x2, y2 = map(
-                                    int,
-                                    box.xyxy[0].cpu().tolist()
-                                )
-
-                                cv2.rectangle(
-                                    frame,
-                                    (x1, y1),
-                                    (x2, y2),
-                                    (0, 255, 0),
-                                    2
-                                )
-
-                    density = person_count / float(physical_area)
-
-                    cv2.putText(
-                        frame,
-                        f"People: {person_count}",
-                        (25, 40),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.9,
-                        (0, 255, 0),
-                        2
-                    )
-
-                    cv2.putText(
-                        frame,
-                        f"Density: {density:.3f} people/m2",
-                        (25, 80),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.8,
-                        (0, 255, 0),
-                        2
-                    )
-
-                    writer.write(frame)
-
-                    frame_count += 1
-                    latest_count = person_count
-
-                    progress.progress(
-                        min(frame_count / total_frames, 1.0)
-                    )
-
-                    status.text(
-                        f"Processed {frame_count}/{total_frames} frames | "
-                        f"People: {latest_count}"
-                    )
-
-            finally:
-                cap.release()
-                writer.release()
-
-            if frame_count == 0:
-                st.error("No video frames were processed.")
-                st.stop()
-
-            st.success(
-                f"Processing complete! "
-                f"Frames: {frame_count} | "
-                f"Last-frame people count: {latest_count}"
-            )
-
-            with open(output_path, "rb") as video_file:
-                video_bytes = video_file.read()
-
+            # Display annotated output video
+            with open(h264_output, 'rb') as f:
+                video_bytes = f.read()
             st.video(video_bytes)
 
+            # Provide a download button for the processed file
             st.download_button(
-                "📥 Download annotated video",
+                label="📥 Download Annotated Video",
                 data=video_bytes,
                 file_name="annotated_crowd_density.mp4",
                 mime="video/mp4"
             )
 
-    except Exception as exc:
-        st.error(f"Video processing failed: {exc}")
-
-    finally:
-
-        for temporary_path in (input_path, output_path):
-
-            if temporary_path and os.path.exists(temporary_path):
-
-                try:
-                    os.remove(temporary_path)
-
-                except OSError:
-                    pass
+            # Clean up files
+            os.remove(tfile.name)
+            os.remove(temp_output)
+            os.remove(h264_output)
