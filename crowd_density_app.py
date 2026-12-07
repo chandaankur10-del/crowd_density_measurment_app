@@ -31,30 +31,6 @@ def load_model(model_path: str):
     return YOLO(model_path)
 
 
-with st.sidebar:
-    st.header("Configuration")
-    physical_area = st.number_input(
-        "Estimated physical area (m²)",
-        min_value=1.0,
-        max_value=100000.0,
-        value=25.0,
-        step=1.0,
-    )
-    confidence_threshold = st.slider(
-        "Confidence threshold",
-        min_value=0.05,
-        max_value=1.0,
-        value=0.25,
-        step=0.05,
-    )
-    max_frames = st.number_input(
-        "Maximum frames to process",
-        min_value=10,
-        max_value=5000,
-        value=150,
-        step=10,
-    )
-
 if not MODEL_PATH.is_file():
     st.error(
         f"Model file not found: {MODEL_PATH.name}. "
