@@ -112,8 +112,6 @@ if uploaded_file is not None:
             st.video(video_bytes)
 
             # Provide a download button for the processed file
-            
-            )
 
             # Clean up files
             os.remove(tfile.name)
