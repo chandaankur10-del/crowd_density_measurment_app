@@ -112,11 +112,7 @@ if uploaded_file is not None:
             st.video(video_bytes)
 
             # Provide a download button for the processed file
-            st.download_button(
-                label="📥 Download Annotated Video",
-                data=video_bytes,
-                file_name="annotated_crowd_density.mp4",
-                mime="video/mp4"
+            
             )
 
             # Clean up files
