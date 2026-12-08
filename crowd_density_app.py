@@ -55,6 +55,7 @@ if uploaded_file is not None:
 
             # Setup output temporary file path
             temp_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
+            # Use standard mp4v codec for processing
             fourcc = cv2.VideoWriter_fourcc(*'mp4v')
             out = cv2.VideoWriter(temp_output, fourcc, fps, (width, height))
 
@@ -97,33 +98,36 @@ if uploaded_file is not None:
 
             cap.release()
             out.release()
-            status_text.text("Conversion completed! Finalizing video stream...")
+            status_text.text("Processing complete! Finalizing output video stream...")
 
-            # Initialize variables to avoid NameError
+            # Re-encode to H.264 using ffmpeg if available
             h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
             ffmpeg_available = shutil.which("ffmpeg") is not None
             video_to_display = temp_output
 
             if ffmpeg_available:
-                ffmpeg_cmd = f"ffmpeg -y -i {temp_output} -vcodec libx264 -pix_fmt yuv420p {h264_output}"
+                # Encode with web-compatible parameters
+                ffmpeg_cmd = f"ffmpeg -y -i {temp_output} -c:v libx264 -pix_fmt yuv420p -profile:v high -level:v 4.0 -an {h264_output}"
                 try:
                     subprocess.run(ffmpeg_cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
                     if os.path.exists(h264_output) and os.path.getsize(h264_output) > 0:
                         video_to_display = h264_output
                 except Exception:
                     pass
+            else:
+                st.warning("⚠️ ffmpeg was not detected. The output video will be rendered in raw MP4, which might not play directly in some browsers without specific codecs.")
 
             st.success("🎉 Video successfully processed!")
 
-            # Safe file reading
+            # Load and display the processed video file
             try:
                 with open(video_to_display, 'rb') as f:
                     video_bytes = f.read()
                 st.video(video_bytes)
             except Exception as display_error:
-                st.error(f"Failed to display video stream: {display_error}")
+                st.error(f"Failed to play video directly: {display_error}")
 
-            # Clean up files safely
+            # Safe cleanup of files
             for path in [tfile.name, temp_output, h264_output]:
                 try:
                     if os.path.exists(path):
