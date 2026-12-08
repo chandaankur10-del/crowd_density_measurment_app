@@ -11,6 +11,7 @@ import shutil
 
 
 
+# Set up Page configuration
 st.set_page_config(page_title="Crowd Density Estimator", page_icon="👥", layout="centered")
 
 st.title("👥 AI Crowd Density Estimator")
