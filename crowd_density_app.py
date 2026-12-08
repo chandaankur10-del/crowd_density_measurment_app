@@ -10,17 +10,11 @@ from pathlib import Path
 import shutil
 
 
-# Set up Page configuration
+
 st.set_page_config(page_title="Crowd Density Estimator", page_icon="👥", layout="centered")
 
 st.title("👥 AI Crowd Density Estimator")
 st.write("Upload a crowd video, and this application will count people and compute crowd density in real-time using YOLO!")
-
-# Sidebar options
-st.sidebar.header("Configuration")
-physical_area = st.sidebar.slider("Estimated Physical Area (sq. meters)", min_value=1.0, max_value=500.0, value=25.0, step=1.0)
-confidence_threshold = st.sidebar.slider("YOLO Confidence Threshold", min_value=0.1, max_value=1.0, value=0.25, step=0.05)
-max_frames = st.sidebar.number_input("Max Frames to Process (for demo speed)", min_value=10, max_value=1000, value=150, step=10)
 
 # System Environment & ffmpeg Verification Diagnostic
 st.sidebar.subheader("🛠️ System Diagnostics")
@@ -30,7 +24,7 @@ if ffmpeg_path:
     st.sidebar.text(f"Path: {ffmpeg_path}")
     try:
         ffmpeg_version = subprocess.check_output([ffmpeg_path, "-version"], stderr=subprocess.STDOUT).decode().split("\n")[0]
-        st.sidebar.text_area("Version Info:", value=ffmpeg_version, height=70, disabled=True)
+        st.sidebar.text_area("Version Info:", value=ffmpeg_version, height=70, disabled=True, key="diag_version_info")
     except Exception as e:
         st.sidebar.warning(f"Could not fetch version: {e}")
 else:
@@ -39,10 +33,9 @@ else:
 
 # Sidebar options
 st.sidebar.header("Configuration")
-physical_area = st.sidebar.slider("Estimated Physical Area (sq. meters)", min_value=1.0, max_value=500.0, value=25.0, step=1.0)
-confidence_threshold = st.sidebar.slider("YOLO Confidence Threshold", min_value=0.1, max_value=1.0, value=0.25, step=0.05)
-max_frames = st.sidebar.number_input("Max Frames to Process (for demo speed)", min_value=10, max_value=1000, value=150, step=10)
-
+physical_area = st.sidebar.slider("Estimated Physical Area (sq. meters)", min_value=1.0, max_value=500.0, value=25.0, step=1.0, key="config_physical_area")
+confidence_threshold = st.sidebar.slider("YOLO Confidence Threshold", min_value=0.1, max_value=1.0, value=0.25, step=0.05, key="config_conf_threshold")
+max_frames = st.sidebar.number_input("Max Frames to Process (for demo speed)", min_value=10, max_value=1000, value=150, step=10, key="config_max_frames")
 
 # Load YOLO model
 @st.cache_resource
@@ -54,7 +47,7 @@ try:
 except Exception as e:
     st.error(f"Error loading YOLO model: {e}")
 
-uploaded_file = st.file_uploader("Choose a video file (MP4 format preferred)", type=["mp4", "avi", "mov"])
+uploaded_file = st.file_uploader("Choose a video file (MP4 format preferred)", type=["mp4", "avi", "mov"], key="user_video_uploader")
 
 if uploaded_file is not None:
     # Save uploaded file to a temporary location
@@ -64,7 +57,7 @@ if uploaded_file is not None:
 
     st.video(tfile.name)
 
-    if st.button("🚀 Process Video"):
+    if st.button("🚀 Process Video", key="btn_process_video"):
         cap = cv2.VideoCapture(tfile.name)
 
         if not cap.isOpened():
@@ -127,7 +120,7 @@ if uploaded_file is not None:
 
             # Initialize variables to avoid NameError
             h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
-            ffmpeg_available = shutil.which("ffmpeg") is not None
+            ffmpeg_available = ffmpeg_path is not None
             video_to_display = temp_output
 
             if ffmpeg_available:
