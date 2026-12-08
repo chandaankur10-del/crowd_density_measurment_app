@@ -22,6 +22,28 @@ physical_area = st.sidebar.slider("Estimated Physical Area (sq. meters)", min_va
 confidence_threshold = st.sidebar.slider("YOLO Confidence Threshold", min_value=0.1, max_value=1.0, value=0.25, step=0.05)
 max_frames = st.sidebar.number_input("Max Frames to Process (for demo speed)", min_value=10, max_value=1000, value=150, step=10)
 
+# System Environment & ffmpeg Verification Diagnostic
+st.sidebar.subheader("🛠️ System Diagnostics")
+ffmpeg_path = shutil.which("ffmpeg")
+if ffmpeg_path:
+    st.sidebar.success(f"✅ ffmpeg found!")
+    st.sidebar.text(f"Path: {ffmpeg_path}")
+    try:
+        ffmpeg_version = subprocess.check_output([ffmpeg_path, "-version"], stderr=subprocess.STDOUT).decode().split("\n")[0]
+        st.sidebar.text_area("Version Info:", value=ffmpeg_version, height=70, disabled=True)
+    except Exception as e:
+        st.sidebar.warning(f"Could not fetch version: {e}")
+else:
+    st.sidebar.error("❌ ffmpeg NOT detected!")
+    st.sidebar.info("Make sure 'packages.txt' containing 'ffmpeg' is uploaded or install ffmpeg on your hosting system.")
+
+# Sidebar options
+st.sidebar.header("Configuration")
+physical_area = st.sidebar.slider("Estimated Physical Area (sq. meters)", min_value=1.0, max_value=500.0, value=25.0, step=1.0)
+confidence_threshold = st.sidebar.slider("YOLO Confidence Threshold", min_value=0.1, max_value=1.0, value=0.25, step=0.05)
+max_frames = st.sidebar.number_input("Max Frames to Process (for demo speed)", min_value=10, max_value=1000, value=150, step=10)
+
+
 # Load YOLO model
 @st.cache_resource
 def load_model():
