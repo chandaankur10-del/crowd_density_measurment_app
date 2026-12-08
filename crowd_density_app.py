@@ -99,11 +99,19 @@ if uploaded_file is not None:
             out.release()
             status_text.text("Conversion completed! Finalizing video stream...")
 
-            # Re-encode to H.264 using ffmpeg so it displays correctly inside the Streamlit web browser
-            h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
-            ffmpeg_cmd = f"ffmpeg -y -i {temp_output} -vcodec libx264 -pix_fmt yuv420p {h264_output}"
-            subprocess.run(ffmpeg_cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+           # Check if ffmpeg is available on the system path
+            ffmpeg_available = shutil.which("ffmpeg") is not None
+            video_to_display = temp_output
 
+            if ffmpeg_available:
+                # Re-encode to H.264 using ffmpeg so it displays correctly inside the Streamlit web browser
+                h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
+                ffmpeg_cmd = f"ffmpeg -y -i {temp_output} -vcodec libx264 -pix_fmt yuv420p {h264_output}"
+                try:
+                    subprocess.run(ffmpeg_cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+                    video_to_display = h264_output
+                except Exception:
+                    pass
             st.success("🎉 Video successfully processed!")
 
             # Display annotated output video
@@ -114,6 +122,8 @@ if uploaded_file is not None:
             # Provide a download button for the processed file
 
             # Clean up files
-            os.remove(tfile.name)
-            os.remove(temp_output)
-            os.remove(h264_output)
+           os.remove(tfile.name)
+            if os.path.exists(temp_output):
+                os.remove(temp_output)
+            if ffmpeg_available and os.path.exists(video_to_display) and video_to_display != temp_output:
+                os.remove(video_to_display)
