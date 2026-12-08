@@ -14,7 +14,7 @@ import shutil
 st.set_page_config(page_title="Crowd Density Estimator", page_icon="👥", layout="centered")
 
 st.title("👥 AI Crowd Density Estimator")
-st.write("Upload a crowd video, and this application will count people and compute crowd density in real-time")
+st.write("Upload a crowd video, and this application will count people and compute crowd density in real-time using YOLO!")
 
 # Sidebar options
 st.sidebar.header("Configuration")
@@ -99,31 +99,34 @@ if uploaded_file is not None:
             out.release()
             status_text.text("Conversion completed! Finalizing video stream...")
 
-           # Check if ffmpeg is available on the system path
+            # Initialize variables to avoid NameError
+            h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
             ffmpeg_available = shutil.which("ffmpeg") is not None
             video_to_display = temp_output
 
             if ffmpeg_available:
-                # Re-encode to H.264 using ffmpeg so it displays correctly inside the Streamlit web browser
-                h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
                 ffmpeg_cmd = f"ffmpeg -y -i {temp_output} -vcodec libx264 -pix_fmt yuv420p {h264_output}"
                 try:
                     subprocess.run(ffmpeg_cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-                    video_to_display = h264_output
+                    if os.path.exists(h264_output) and os.path.getsize(h264_output) > 0:
+                        video_to_display = h264_output
                 except Exception:
                     pass
+
             st.success("🎉 Video successfully processed!")
 
-            # Display annotated output video
-            with open(h264_output, 'rb') as f:
-                video_bytes = f.read()
-            st.video(video_bytes)
+            # Safe file reading
+            try:
+                with open(video_to_display, 'rb') as f:
+                    video_bytes = f.read()
+                st.video(video_bytes)
+            except Exception as display_error:
+                st.error(f"Failed to display video stream: {display_error}")
 
-            # Provide a download button for the processed file
-
-            # Clean up files
-            os.remove(tfile.name)
-            if os.path.exists(temp_output):
-                os.remove(temp_output)
-            if ffmpeg_available and os.path.exists(video_to_display) and video_to_display != temp_output:
-                os.remove(video_to_display)
+            # Clean up files safely
+            for path in [tfile.name, temp_output, h264_output]:
+                try:
+                    if os.path.exists(path):
+                        os.remove(path)
+                except Exception:
+                    pass
