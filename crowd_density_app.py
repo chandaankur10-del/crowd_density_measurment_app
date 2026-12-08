@@ -122,7 +122,7 @@ if uploaded_file is not None:
             # Provide a download button for the processed file
 
             # Clean up files
-           os.remove(tfile.name)
+            os.remove(tfile.name)
             if os.path.exists(temp_output):
                 os.remove(temp_output)
             if ffmpeg_available and os.path.exists(video_to_display) and video_to_display != temp_output:
