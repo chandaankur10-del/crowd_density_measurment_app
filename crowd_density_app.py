@@ -12,6 +12,7 @@ import shutil
 
 
 # Set up Page configuration
+# Set up Page configuration
 st.set_page_config(page_title="Crowd Density Estimator", page_icon="👥", layout="centered")
 
 st.title("👥 AI Crowd Density Estimator")
@@ -63,7 +64,7 @@ if uploaded_file is not None:
 
         if not cap.isOpened():
             st.error("Error: Could not open video file.")
-        else:
+        else: 
             # Get video properties
             width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
             height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -71,12 +72,8 @@ if uploaded_file is not None:
 
             # Setup output temporary file path
             temp_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
-            # Using avc1 (H.264) codec if supported natively by OpenCV, else fallback to mp4v
-            fourcc = cv2.VideoWriter_fourcc(*'avc1')
+            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
             out = cv2.VideoWriter(temp_output, fourcc, fps, (width, height))
-            if not out.isOpened():
-                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-                out = cv2.VideoWriter(temp_output, fourcc, fps, (width, height))
 
             progress_bar = st.progress(0)
             status_text = st.empty()
@@ -119,26 +116,25 @@ if uploaded_file is not None:
             out.release()
             status_text.text("Processing complete! Finalizing output video stream...")
 
-            # Initialize variables to avoid NameError
+            # Convert codec using ffmpeg to guarantee web playback support
             h264_output = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4').name
-            ffmpeg_available = ffmpeg_path is not None
             video_to_display = temp_output
 
-            if ffmpeg_available:
+            if ffmpeg_path is not None:
                 # Standard H.264 profile encoding with Web Playback compatibility
-                ffmpeg_cmd = f"ffmpeg -y -i {temp_output} -vcodec libx264 -pix_fmt yuv420p -profile:v high -level:v 4.0 -an {h264_output}"
+                ffmpeg_cmd = f'ffmpeg -y -i "{temp_output}" -vcodec libx264 -pix_fmt yuv420p -profile:v high -level:v 4.0 -an "{h264_output}"'
                 try:
                     subprocess.run(ffmpeg_cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
                     if os.path.exists(h264_output) and os.path.getsize(h264_output) > 0:
                         video_to_display = h264_output
-                except Exception:
-                    pass
+                except Exception as ffmpeg_err:
+                    st.warning(f"ffmpeg conversion failed: {ffmpeg_err}. Displaying raw encoded output.")
             else:
                 st.warning("⚠️ ffmpeg was not detected. Direct browser video playback might fail on some platforms.")
 
             st.success("🎉 Video successfully processed!")
 
-            # Direct safe file reading for streaming with explicit mime configuration
+            # Direct safe file reading for streaming
             try:
                 with open(video_to_display, 'rb') as f:
                     video_bytes = f.read()
