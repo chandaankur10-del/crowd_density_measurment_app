@@ -25,6 +25,7 @@ if ffmpeg_path:
     st.sidebar.success(f"✅ ffmpeg found!")
     st.sidebar.text(f"Path: {ffmpeg_path}")
     try:
+        import subprocess
         ffmpeg_version = subprocess.check_output([ffmpeg_path, "-version"], stderr=subprocess.STDOUT).decode().split("\n")[0]
         st.sidebar.text_area("Version Info:", value=ffmpeg_version, height=70, disabled=True, key="diag_version_info")
     except Exception as e:
