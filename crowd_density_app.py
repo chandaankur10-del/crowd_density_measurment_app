@@ -103,8 +103,8 @@ if uploaded_file is not None:
                 density = person_count / physical_area
 
                 # Annotation overlay
-                cv2.putText(frame, f"Count: {person_count}", (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
-                cv2.putText(frame, f"Density: {density:.3f} p/m2", (30, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+                cv2.putText(frame, f"Count: {person_count}", (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
+                cv2.putText(frame, f"Density: {density:.3f} p/m2", (30, 90), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
 
                 out.write(frame)
                 frame_count += 1
